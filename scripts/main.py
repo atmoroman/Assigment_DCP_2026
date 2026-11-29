@@ -204,9 +204,33 @@ def graph_songs(played):
     plt.savefig("images/songs.png")
     plt.show()
 
+def graph_days(played):
+    totals = played.groupby("date")["min_played"].sum()
+    plt.figure(figsize=(10, 5))
+    plt.bar(totals.index, totals.values)
+    plt.xticks(rotation=45, ha="right")
+    plt.title("Minutes practised per day")
+    plt.xlabel("Day")
+    plt.ylabel("Minutes")
+    plt.tight_layout()
+    plt.savefig("images/days.png")
+    plt.show()
 
-
+def graph_weekdays(played):
+    days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+    weekday = played["date"].dt.day_name()
+    totals = played.groupby(weekday)["min_played"].sum().reindex(days)
+    plt.figure()
+    plt.bar(totals.index, totals.values)
+    plt.title("Minutes practised by the day of the week")
+    plt.xlabel("Day")
+    plt.ylabel("Minutes")
+    plt.tight_layout()
+    plt.savefig("images/weekdays.png")
+    plt.show()
 
 
 
 graph_songs(played)
+graph_days(played)
+graph_weekdays(played)
