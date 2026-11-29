@@ -91,3 +91,101 @@ cursor.execute("SELECT COUNT(*) FROM practice")
 print("Rows in the database:", cursor.fetchone()[0])
 
 #-------------------------------------------------------------SQL QUERIS
+
+#   days where i didn't practise
+print("\n===Q1===\n")
+cursor.execute("SELECT date FROM practice WHERE min_played IS NULL ")
+for row in cursor.fetchall():
+    print(row)
+
+#   5 longest sessions
+print("\n===Q2===\n")
+cursor.execute("SELECT date, song, min_played FROM practice ORDER BY min_played DESC LIMIT 5")
+for row in cursor.fetchall():
+    print(row)
+
+#   practise per song
+print("\n===Q3===\n")
+cursor.execute("""SELECT song, COUNT(*) AS sessions, 
+                        SUM(min_played) AS total, 
+                        AVG(sound_quality) AS rating 
+                    FROM practice 
+                    WHERE min_played IS NOT NULL 
+                    GROUP BY song 
+                    ORDER BY rating DESC""")
+for row in cursor.fetchall():
+    print(row)
+
+#played full song or parts
+print("\n===Q4===\n")
+cursor.execute("""SELECT full_prac, COUNT(*) AS sessions,
+                         ROUND(AVG(min_played), 2) AS avg_min,
+                         ROUND(AVG(sound_quality), 2) AS rating
+                    FROM practice
+                    WHERE min_played IS NOT NULL
+                    GROUP BY full_prac
+                    ORDER BY rating DESC""")
+for row in cursor.fetchall():
+    print(row)
+
+#search by song
+print("\n===Q5===\n")
+text = input("Song to search: ").strip()
+if text == "":
+    print("Please type a song name")
+else:
+    cursor.execute("""SELECT date, song, min_played, sound_quality
+                        FROM practice
+                        WHERE song LIKE ?
+                        ORDER BY date""", ("%" + text + "%",))
+    found = cursor.fetchall()
+    print("Sessions found:", len(found))
+    for row in found:
+        print(row)
+
+
+#-------------------------------------------------------------PANDAS ANALYSIS
+df = pd.read_sql_query("SELECT * FROM practice", conn, parse_dates=["date"])
+played = df.dropna(subset=["min_played"])   #without the rest days
+
+#summary of all sessions
+def summary(played):
+    print("Sessions:", len(played))
+    print("Days practised:", played["date"].nunique())
+    print("Total hours:", round(played["min_played"].sum() / 60, 2))
+    print("Average rating:", round(played["sound_quality"].mean(), 2))
+
+#longest session
+def longest_session(played):
+    longest = played.loc[played["min_played"].idxmax()]
+    date = longest["date"].strftime("%Y-%m-%d")
+    print("Longest session:", longest["min_played"], "minutes,", longest["song"], "on", date)
+
+#first and last rating of every song
+def song_progress(played):
+    ratings = played.sort_values("date").groupby("song")["sound_quality"]
+    result = pd.DataFrame({"sessions": ratings.count(), "first": ratings.first(), "last": ratings.last()})
+    result["change"] = result["last"] - result["first"]
+    print(result.sort_values("change", ascending=False))
+
+#songs that are learned and songs that are not
+def learned_or_not(played):
+    print(played.groupby("learned")[["min_played", "sound_quality"]].mean().round(2))
+
+#minutes for each day of the week
+def by_weekday(played):
+    days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+    weekday = played["date"].dt.day_name()
+    #groupby sorts by alphabet so reindex puts the days in order
+    print(played.groupby(weekday)["min_played"].agg(["count", "sum", "mean"]).reindex(days).round(2))
+
+#do longer sessions have better rating
+def correlation(played):
+    print("Correlation of minutes and rating:", round(played["min_played"].corr(played["sound_quality"]), 2))
+
+summary(played)
+longest_session(played)
+song_progress(played)
+learned_or_not(played)
+by_weekday(played)
+correlation(played)
