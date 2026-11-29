@@ -1,4 +1,5 @@
 import pandas as pd
+import matplotlib.pyplot as plt
 import sqlite3
 
 def convert_min(time):
@@ -189,3 +190,23 @@ song_progress(played)
 learned_or_not(played)
 by_weekday(played)
 correlation(played)
+
+
+#-------------------------------------------------------------GRAPHS
+def graph_songs(played):
+    totals = played.groupby("song")["min_played"].sum().sort_values()
+    plt.figure()
+    plt.barh(totals.index, totals.values)
+    plt.title("Minutes practised per song")
+    plt.xlabel("Minutes")
+    plt.ylabel("Song")
+    plt.tight_layout()
+    plt.savefig("images/songs.png")
+    plt.show()
+
+
+
+
+
+
+graph_songs(played)
