@@ -91,50 +91,46 @@ conn.commit()
 cursor.execute("SELECT COUNT(*) FROM practice")
 print("Rows in the database:", cursor.fetchone()[0])
 
-#-------------------------------------------------------------SQL QUERIS
+#-------------------------------------------------------------SQL QUERIES
+def print_rows(cursor):
+    for row in cursor.fetchall():
+        print(row)
 
-#   days where i didn't practise
-print("\n===Q1===\n")
-cursor.execute("SELECT date FROM practice WHERE min_played IS NULL ")
-for row in cursor.fetchall():
-    print(row)
+#days where i didn't practise
+def rest_days(cursor):
+    cursor.execute("SELECT date FROM practice WHERE min_played IS NULL")
+    print_rows(cursor)
 
-#   5 longest sessions
-print("\n===Q2===\n")
-cursor.execute("SELECT date, song, min_played FROM practice ORDER BY min_played DESC LIMIT 5")
-for row in cursor.fetchall():
-    print(row)
+#5 longest sessions
+def top_sessions(cursor):
+    cursor.execute("SELECT date, song, min_played FROM practice ORDER BY min_played DESC LIMIT 5")
+    print_rows(cursor)
 
-#   practise per song
-print("\n===Q3===\n")
-cursor.execute("""SELECT song, COUNT(*) AS sessions, 
-                        SUM(min_played) AS total, 
-                        AVG(sound_quality) AS rating 
-                    FROM practice 
-                    WHERE min_played IS NOT NULL 
-                    GROUP BY song 
-                    ORDER BY rating DESC""")
-for row in cursor.fetchall():
-    print(row)
+#practise per song
+def practice_per_song(cursor):
+    cursor.execute("""SELECT song, COUNT(*) AS sessions,
+                             ROUND(SUM(min_played), 2) AS total,
+                             ROUND(AVG(sound_quality), 2) AS rating
+                        FROM practice
+                        WHERE min_played IS NOT NULL
+                        GROUP BY song
+                        ORDER BY rating DESC""")
+    print_rows(cursor)
 
 #played full song or parts
-print("\n===Q4===\n")
-cursor.execute("""SELECT full_prac, COUNT(*) AS sessions,
-                         ROUND(AVG(min_played), 2) AS avg_min,
-                         ROUND(AVG(sound_quality), 2) AS rating
-                    FROM practice
-                    WHERE min_played IS NOT NULL
-                    GROUP BY full_prac
-                    ORDER BY rating DESC""")
-for row in cursor.fetchall():
-    print(row)
+def full_song_or_parts(cursor):
+    cursor.execute("""SELECT full_prac, COUNT(*) AS sessions,
+                             ROUND(AVG(min_played), 2) AS avg_min,
+                             ROUND(AVG(sound_quality), 2) AS rating
+                        FROM practice
+                        WHERE min_played IS NOT NULL
+                        GROUP BY full_prac
+                        ORDER BY rating DESC""")
+    print_rows(cursor)
 
 #search by song
-print("\n===Q5===\n")
-text = input("Song to search: ").strip()
-if text == "":
-    print("Please type a song name")
-else:
+def search_song(cursor):
+    text = ask_text("Song to search: ")
     cursor.execute("""SELECT date, song, min_played, sound_quality
                         FROM practice
                         WHERE song LIKE ?
@@ -184,12 +180,6 @@ def by_weekday(played):
 def correlation(played):
     print("Correlation of minutes and rating:", round(played["min_played"].corr(played["sound_quality"]), 2))
 
-summary(played)
-longest_session(played)
-song_progress(played)
-learned_or_not(played)
-by_weekday(played)
-correlation(played)
 
 
 #-------------------------------------------------------------GRAPHS
@@ -227,6 +217,7 @@ def graph_weekdays(played):
 
 def graph_ratings_over_time(played):
     top_songs = played["song"].value_counts().head(4).index
+    colors = ["tab:blue", "tab:orange", "tab:cyan", "tab:red"]
     plt.figure(figsize=(10, 5))
     for song, color in zip(top_songs, colors):
         one_song = played[played["song"] == song].sort_values("date")
@@ -256,13 +247,111 @@ def graph_full_song(played):
     display_graph("Rating of full song and parts", "Played the full song", "Rating (1-5)", "full_song.png")
 
 
-graph_songs(played)
-graph_days(played)
-graph_weekdays(played)
-graph_ratings_over_time(played)
-graph_minutes_rating(played)
-graph_rating_counts(played)
-graph_full_song(played)
+#-------------------------------------------------------------INPUT CHECKS
+
+#for search
+def ask_text(question):
+    while True:
+        text = input(question).strip()
+        if text != "":
+            return text
+        print("Please type something")
+
+#for menu
+def ask_number(question, low, high):
+    while True:
+        try:
+            number = float(input(question))
+        except ValueError:
+            print("Please type a number")
+            continue
+        if low <= number <= high:
+            return number
+        print("Please type a number from", low, "to", high)
 
 
+#-------------------------------------------------------------MENU
+def graphs_menu():
+    while True:
+        print("\nGraphs")
+        print("------")
+        print("1. Minutes per song")
+        print("2. Minutes per day")
+        print("3. Minutes by day of the week")
+        print("4. Rating over time")
+        print("5. Minutes and rating")
+        print("6. How often each rating")
+        print("7. Full song or parts")
+        print("8. Back")
+        i = ask_number("Choose: ", 1, 8)
+        match i:
+            case 1:
+                graph_songs(played)
+            case 2:
+                graph_days(played)
+            case 3:
+                graph_weekdays(played)
+            case 4:
+                graph_ratings_over_time(played)
+            case 5:
+                graph_minutes_rating(played)
+            case 6:
+                graph_rating_counts(played)
+            case 7:
+                graph_full_song(played)
+            case 8:
+                return
+            case _:
+                print("Please choose a number from the list")
 
+def menu():
+    while True:
+        print("\nMusic Practice")
+        print("------")
+        print("1. Print all")
+        print("2. Search by song")
+        print("3. Summary")
+        print("4. 5 longest sessions")
+        print("5. Practice per song")
+        print("6. Progress of every song")
+        print("7. Full song or parts")
+        print("8. Learned or not")
+        print("9. Days of the week")
+        print("10. Minutes and rating")
+        print("11. Days without practice")
+        print("12. Graphs")
+        print("13. Quit")
+        i = ask_number("Choose: ", 1, 13)
+        match i:
+            case 1:
+                print(df.to_string(index=False))
+            case 2:
+                search_song(cursor)
+            case 3:
+                summary(played)
+                longest_session(played)
+            case 4:
+                top_sessions(cursor)
+            case 5:
+                practice_per_song(cursor)
+            case 6:
+                song_progress(played)
+            case 7:
+                full_song_or_parts(cursor)
+            case 8:
+                learned_or_not(played)
+            case 9:
+                by_weekday(played)
+            case 10:
+                correlation(played)
+            case 11:
+                rest_days(cursor)
+            case 12:
+                graphs_menu()
+            case 13:
+                conn.close()
+                quit()
+            case _:
+                print("Please choose a number from the list")
+
+menu()
