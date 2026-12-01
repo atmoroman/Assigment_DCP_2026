@@ -193,28 +193,27 @@ correlation(played)
 
 
 #-------------------------------------------------------------GRAPHS
+
+def display_graph(title, xlbl, ylbl, file):
+    plt.title(title)
+    plt.xlabel(xlbl)
+    plt.ylabel(ylbl)
+    plt.tight_layout()
+    plt.savefig("images/" + file)
+    plt.show()
+
 def graph_songs(played):
     totals = played.groupby("song")["min_played"].sum().sort_values()
     plt.figure()
     plt.barh(totals.index, totals.values)
-    plt.title("Minutes practised per song")
-    plt.xlabel("Minutes")
-    plt.ylabel("Song")
-    plt.tight_layout()
-    plt.savefig("images/songs.png")
-    plt.show()
+    display_graph("Minutes practised per song", "Minutes", "Song", "songs.png")
 
 def graph_days(played):
     totals = played.groupby("date")["min_played"].sum()
     plt.figure(figsize=(10, 5))
     plt.bar(totals.index, totals.values)
-    plt.xticks(rotation=45, ha="right")
-    plt.title("Minutes practised per day")
-    plt.xlabel("Day")
-    plt.ylabel("Minutes")
-    plt.tight_layout()
-    plt.savefig("images/days.png")
-    plt.show()
+    display_graph("Minutes practised per day", "Date", "Minutes", "days.png")
+
 
 def graph_weekdays(played):
     days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
@@ -222,15 +221,48 @@ def graph_weekdays(played):
     totals = played.groupby(weekday)["min_played"].sum().reindex(days)
     plt.figure()
     plt.bar(totals.index, totals.values)
-    plt.title("Minutes practised by the day of the week")
-    plt.xlabel("Day")
-    plt.ylabel("Minutes")
-    plt.tight_layout()
-    plt.savefig("images/weekdays.png")
-    plt.show()
+    display_graph("Minutes practised by day of the week", "Day", "Minutes", "weekday.png")
 
+
+
+def graph_ratings_over_time(played):
+    top_songs = played["song"].value_counts().head(4).index
+    plt.figure(figsize=(10, 5))
+    for song, color in zip(top_songs, colors):
+        one_song = played[played["song"] == song].sort_values("date")
+        plt.plot(one_song["date"], one_song["sound_quality"], marker="o", color=color, label=song)
+    plt.legend()
+    plt.xticks(rotation=45, ha="right")
+    plt.yticks([1, 2, 3, 4, 5])
+    display_graph("How it sounded over time", "Date", "Rating (1-5)", "ratings_over_time.png")
+
+
+def graph_minutes_rating(played):
+    plt.figure()
+    plt.scatter(played["min_played"], played["sound_quality"])
+    plt.yticks([1, 2, 3, 4, 5])
+    display_graph("Minutes practised and rating", "Minutes", "Rating (1-5)", "minutes_rating.png")
+
+def graph_rating_counts(played):
+    counts = played["sound_quality"].value_counts().sort_index()
+    plt.figure()
+    plt.bar(counts.index, counts.values)
+    display_graph("How often I gave each rating", "Rating (1-5)", "Sessions", "rating_counts.png")
+
+def graph_full_song(played):
+    played.boxplot(column="sound_quality", by="full_prac")
+    plt.suptitle("")
+    plt.yticks([1, 2, 3, 4, 5])
+    display_graph("Rating of full song and parts", "Played the full song", "Rating (1-5)", "full_song.png")
 
 
 graph_songs(played)
 graph_days(played)
 graph_weekdays(played)
+graph_ratings_over_time(played)
+graph_minutes_rating(played)
+graph_rating_counts(played)
+graph_full_song(played)
+
+
+
