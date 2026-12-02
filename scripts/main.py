@@ -1,8 +1,10 @@
+# my guitar practice data: cleaning, SQLite, pandas analysis, graphs and a menu
 import pandas as pd
 import matplotlib.pyplot as plt
 import plotext as plx
 import sqlite3
 import os
+from datetime import datetime
 
 #colors for the terminal, END changes it back to normal
 BLUE = "\033[94m"
@@ -10,8 +12,8 @@ RED = "\033[91m"
 BOLD = "\033[1m"
 END = "\033[0m"
 
-def convert_min(time):
-#turn a time written as minutes.seconds into minutes, e.g. 3.58 (3 min 58 s) -> 3.97
+# turn a time written as minutes.seconds into minutes, e.g. 3.58 (3 min 58 s) -> 3.97
+def convert_min(time: float | pd.Series) -> float | pd.Series:
     whole_min = time // 1
     seconds = (time - whole_min) * 100
     return round(whole_min + seconds / 60, 2)
@@ -100,18 +102,18 @@ cursor.execute("SELECT COUNT(*) FROM practice")
 print("Rows in the database:", cursor.fetchone()[0])
 
 #-------------------------------------------------------------SQL QUERIES
-#days where i didn't practise
-def rest_days(conn):
+# days where i didn't practise
+def rest_days(conn: sqlite3.Connection) -> None:
     result = pd.read_sql_query("SELECT date FROM practice WHERE min_played IS NULL", conn)
     print(result.to_string(index=False))
 
-#5 longest sessions
-def top_sessions(conn):
+# 5 longest sessions
+def top_sessions(conn: sqlite3.Connection) -> None:
     result = pd.read_sql_query("SELECT date, song, min_played FROM practice ORDER BY min_played DESC LIMIT 5", conn)
     print(result.to_string(index=False))
 
-#practise per song
-def practice_per_song(conn):
+# practise per song
+def practice_per_song(conn: sqlite3.Connection) -> None:
     result = pd.read_sql_query("""SELECT song, COUNT(*) AS sessions,
                                          ROUND(SUM(min_played), 2) AS total,
                                          ROUND(AVG(sound_quality), 2) AS rating
@@ -121,8 +123,8 @@ def practice_per_song(conn):
                                     ORDER BY rating DESC""", conn)
     print(result.to_string(index=False))
 
-#played full song or parts
-def full_song_or_parts(conn):
+# played full song or parts
+def full_song_or_parts(conn: sqlite3.Connection) -> None:
     result = pd.read_sql_query("""SELECT full_prac, COUNT(*) AS sessions,
                                          ROUND(AVG(min_played), 2) AS avg_min,
                                          ROUND(AVG(sound_quality), 2) AS rating
@@ -132,8 +134,8 @@ def full_song_or_parts(conn):
                                     ORDER BY rating DESC""", conn)
     print(result.to_string(index=False))
 
-#search by song
-def search_song(conn):
+# search by song
+def search_song(conn: sqlite3.Connection) -> None:
     text = ask_text("Song to search: ")
     result = pd.read_sql_query("""SELECT date, song, min_played, sound_quality
                                     FROM practice
@@ -150,47 +152,47 @@ def search_song(conn):
 df = pd.read_sql_query("SELECT * FROM practice", conn, parse_dates=["date"])
 played = df.dropna(subset=["min_played"])   #without the rest days
 
-#summary of all sessions
-def summary(played):
+# summary of all sessions
+def summary(played: pd.DataFrame) -> None:
     print("Sessions:", len(played))
     print("Days practised:", played["date"].nunique())
     print("Total hours:", round(played["min_played"].sum() / 60, 2))
     print("Average rating:", round(played["sound_quality"].mean(), 2))
 
-#longest session
-def longest_session(played):
+# longest session
+def longest_session(played: pd.DataFrame) -> None:
     longest = played.loc[played["min_played"].idxmax()]
     date = longest["date"].strftime("%Y-%m-%d")
     print("Longest session:", longest["min_played"], "minutes,", longest["song"], "on", date)
 
-#first and last rating of every song
-def song_progress(played):
+# first and last rating of every song
+def song_progress(played: pd.DataFrame) -> None:
     ratings = played.sort_values("date").groupby("song")["sound_quality"]
     result = pd.DataFrame({"sessions": ratings.count(), "first": ratings.first(), "last": ratings.last()})
     result["change"] = result["last"] - result["first"]
     print(result.sort_values("change", ascending=False))
 
-#songs that are learned and songs that are not
-def learned_or_not(played):
+# songs that are learned and songs that are not
+def learned_or_not(played: pd.DataFrame) -> None:
     print(played.groupby("learned")[["min_played", "sound_quality"]].mean().round(2))
 
-#minutes for each day of the week
-def by_weekday(played):
+# minutes for each day of the week
+def by_weekday(played: pd.DataFrame) -> None:
     days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
     weekday = played["date"].dt.day_name()
     #groupby sorts by alphabet so reindex puts the days in order
     print(played.groupby(weekday)["min_played"].agg(["count", "sum", "mean"]).reindex(days).round(2))
 
-#do longer sessions have better rating
-def correlation(played):
+# do longer sessions have better rating
+def correlation(played: pd.DataFrame) -> None:
     print("Correlation of minutes and rating:", round(played["min_played"].corr(played["sound_quality"]), 2))
 
 
 
 #-------------------------------------------------------------GRAPHS
 
-#saves the matplotlib picture and shows the plotext graph in the terminal
-def display_graph(title, xlbl, ylbl, file):
+# saves the matplotlib picture and shows the plotext graph in the terminal
+def display_graph(title: str, xlbl: str, ylbl: str, file: str) -> None:
     plt.title(title)
     plt.xlabel(xlbl)
     plt.ylabel(ylbl)
@@ -210,14 +212,16 @@ def display_graph(title, xlbl, ylbl, file):
         plt.show()
     plt.close()
 
-def graph_songs(played):
+# graph of minutes practised per song
+def graph_songs(played: pd.DataFrame) -> None:
     totals = played.groupby("song")["min_played"].sum().sort_values()
     plt.figure()
     plt.barh(totals.index, totals.values)
     plx.bar(totals.index, totals, orientation="horizontal", width=0.5)
     display_graph("Minutes practised per song", "Minutes", "Song", "songs.png")
 
-def graph_days(played):
+# graph of minutes practised per day
+def graph_days(played: pd.DataFrame) -> None:
     totals = played.groupby("date")["min_played"].sum()
     plt.figure(figsize=(10, 5))
     plt.bar(totals.index, totals.values)
@@ -227,7 +231,8 @@ def graph_days(played):
     display_graph("Minutes practised per day", "Date", "Minutes", "days.png")
 
 
-def graph_weekdays(played):
+# graph of minutes practised by day of the week
+def graph_weekdays(played: pd.DataFrame) -> None:
     days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
     weekday = played["date"].dt.day_name()
     totals = played.groupby(weekday)["min_played"].sum().reindex(days)
@@ -238,7 +243,8 @@ def graph_weekdays(played):
 
 
 
-def graph_ratings_over_time(played):
+# graph of how it sounded over time for the 4 songs with most sessions
+def graph_ratings_over_time(played: pd.DataFrame) -> None:
     top_songs = played["song"].value_counts().head(4).index
     colors = ["tab:blue", "tab:orange", "tab:cyan", "tab:red"]
     plt.figure(figsize=(10, 5))
@@ -255,7 +261,8 @@ def graph_ratings_over_time(played):
     display_graph("How it sounded over time", "Date", "Rating (1-5)", "ratings_over_time.png")
 
 
-def graph_minutes_rating(played):
+# graph of minutes practised and rating
+def graph_minutes_rating(played: pd.DataFrame) -> None:
     plt.figure()
     plt.scatter(played["min_played"], played["sound_quality"])
     plt.yticks([1, 2, 3, 4, 5])
@@ -263,14 +270,16 @@ def graph_minutes_rating(played):
     plx.yticks([1, 2, 3, 4, 5])
     display_graph("Minutes practised and rating", "Minutes", "Rating (1-5)", "minutes_rating.png")
 
-def graph_rating_counts(played):
+# graph of how often i gave each rating
+def graph_rating_counts(played: pd.DataFrame) -> None:
     counts = played["sound_quality"].value_counts().sort_index()
     plt.figure()
     plt.bar(counts.index, counts.values)
     plx.bar(counts.index.astype(int), counts)
     display_graph("How often I gave each rating", "Rating (1-5)", "Sessions", "rating_counts.png")
 
-def graph_full_song(played):
+# graph of rating of full song and parts
+def graph_full_song(played: pd.DataFrame) -> None:
     played.boxplot(column="sound_quality", by="full_prac")
     plt.suptitle("")
     plt.yticks([1, 2, 3, 4, 5])
@@ -283,16 +292,19 @@ def graph_full_song(played):
 
 #-------------------------------------------------------------INPUT CHECKS
 
-#for search
-def ask_text(question):
+# asks until text is typed, no commas, for search and new rows
+def ask_text(question: str) -> str:
     while True:
         text = input(question).strip()
-        if text != "":
+        if text == "":
+            print(RED + "Please type something" + END)
+        elif "," in text:
+            print(RED + "Please don't use commas" + END)   #a comma would split the CSV row
+        else:
             return text
-        print(RED + "Please type something" + END)
 
-#for menu
-def ask_number(question, low, high):
+# asks until a whole number from low to high is typed, for menus and rating
+def ask_number(question: str, low: int, high: int) -> int:
     while True:
         try:
             number = int(input(question))
@@ -304,24 +316,108 @@ def ask_number(question, low, high):
         print(RED + f"Please type a number from {low} to {high}" + END)
 
 
+# y works for Yes and n works for No
+def ask_choice(question: str, choices: list[str]) -> str:
+    while True:
+        answer = input(question).strip().lower()
+        for choice in choices:
+            if answer == choice.lower() or answer == choice[0].lower():
+                return choice
+        print(RED + "Please choose one of: " + ", ".join(choices) + END)
+
+# Enter means today, dates in the future are not allowed
+def ask_date(question: str) -> datetime:
+    while True:
+        text = input(question).strip()
+        if text == "":
+            return datetime.now()
+        try:
+            date = datetime.strptime(text, "%d/%m/%Y")
+        except ValueError:
+            print(RED + "Please type a date like 25/11/2026" + END)
+            continue
+        if date <= datetime.now():
+            return date
+        print(RED + "The date can't be in the future" + END)
+
+# times are written as minutes.seconds so 3.58 is 3 min 58 s
+def ask_time(question: str) -> float:
+    while True:
+        try:
+            time = float(input(question))
+        except ValueError:
+            print(RED + "Please type a number like 25 or 3.58" + END)
+            continue
+        seconds = round(time % 1 * 100)
+        if time <= 0 or time > 600:
+            print(RED + "Please type a time from 0 to 600 minutes" + END)
+        elif seconds >= 60:
+            print(RED + "Seconds must be less than 60, e.g. 3.58" + END)
+        else:
+            return time
+
+
+#-------------------------------------------------------------ADD ROW
+# asks for a new session and saves it to the CSV and the database
+def add_row() -> None:
+    global df, played   #so the menu shows the new row straight away
+    print("Songs so far:", ", ".join(played["song"].unique()))
+    date = ask_date("Date (Enter for today): ")
+    instrument = ask_text("Instrument: ")
+    minutes = ask_time("Minutes practised (e.g. 25 or 3.58): ")
+    song = ask_text("Song: ")
+    learned = ask_choice("New song learned (y/n): ", ["Yes", "No"])
+    rating = ask_number("How it sounded (1-5): ", 1, 5)
+    difficulty = ask_choice("Difficulty (easy/medium/hard): ", ["Easy", "Medium", "Hard"])
+    duration = ask_time("Song duration (e.g. 3.58): ")
+    full = ask_choice("Played the full song (y/n): ", ["Yes", "No"])
+
+    #same format as the rows I write by hand, :g writes 25.0 as 25
+    row = [f"{date.day}/{date.month}/{date.year}", instrument, f"{minutes:g}", song,
+           learned, str(rating), difficulty, f"{duration:g}", full]
+    print("\n" + ",".join(row))
+    if ask_choice("Save it? (y/n): ", ["Yes", "No"]) == "No":
+        print("Not saved")
+        return
+
+    #the CSV doesn't end with a new line so it goes first
+    with open("data/music_data.csv", "a", encoding="utf-8") as f:
+        f.write("\n" + ",".join(row))
+
+    #the database gets the cleaned values, like the rows loaded at the start
+    cursor.execute("""INSERT INTO practice
+        (date, instrument, min_played, song, learned, sound_quality, difficulty, duration, full_prac)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        (date.strftime("%Y-%m-%d"), instrument, convert_min(minutes), song, learned,
+         rating, difficulty, convert_min(duration), full))
+    conn.commit()
+    df = pd.read_sql_query("SELECT * FROM practice", conn, parse_dates=["date"])
+    played = df.dropna(subset=["min_played"])
+    print(BLUE + "Saved" + END)
+
+
 #-------------------------------------------------------------MENU
-def clear():
+# clears the terminal, cls is for windows
+def clear() -> None:
     os.system("cls" if os.name == "nt" else "clear")
 
-def title(text):
+# title in a blue box
+def title(text: str) -> None:
     print(BLUE + "╔" + "═" * 50 + "╗")
     print("║" + f"{text:^50}" + "║")
     print("╚" + "═" * 50 + "╝" + END)
 
-def heading(text):
+# bold heading for a group of options
+def heading(text: str) -> None:
     print("\n" + BOLD + "  " + text + END)
 
-#two options on one line
-def options(left, right=""):
+# two options on one line
+def options(left: str, right: str = "") -> None:
     print(f"  {left:<27}{right}")
 
 
-def graphs_menu():
+# menu for the graphs
+def graphs_menu() -> None:
     while True:
         clear()
         title("GRAPHS")
@@ -349,7 +445,8 @@ def graphs_menu():
                 return
 
 
-def menu():
+# main menu
+def menu() -> None:
     while True:
         clear()
         title("MUSIC PRACTICE")
@@ -363,8 +460,8 @@ def menu():
         options("9. Summary", "10. Days of the week")
         options("11. Minutes and rating", "12. Graphs")
         print()
-        options("13. Quit")
-        i = ask_number("\nChoose: ", 1, 13)
+        options("13. Add today's row", "0. Quit")
+        i = ask_number("\nChoose: ", 0, 13)
         print()
         match i:
             case 1:
@@ -394,6 +491,8 @@ def menu():
                 graphs_menu()
                 continue   #no need to press enter after graphs
             case 13:
+                add_row()
+            case 0:
                 conn.close()
                 quit()
         input("\nPress Enter to continue")
