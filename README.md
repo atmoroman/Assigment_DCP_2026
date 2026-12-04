@@ -224,10 +224,6 @@ What happened while collecting the data:
 - **Columns I would change:** Instrument and Difficulty were always the same. Next time I would record something that changes, like the time of day or how tired I was.
 - **Commits:** I committed the CSV on 15 different days between 22/10 and 29/11.
 
-# Photos
-
->![Practising](images/practice1.jpg).
-
 # List of files in the project
 
 | Files | Source |
